@@ -70,5 +70,29 @@ class Manager:
                 total_due_pln=apartment_settlement.total_due_pln / len(tenants_in_apartment)
             )
         for tenant in tenants_in_apartment ] 
-    
-    
+
+    def get_debtors(self, apartment_key: str, year: int, month: int) -> List[str] | None:
+        """Return names of tenants who paid less than they owe for the given month.
+
+        A tenant owes their rent plus their share of the apartment's bills.
+        Only transfers settled for that year and month count.
+        """
+        settlement = self.get_settlement(apartment_key, year, month)
+        if settlement is None:
+            return None
+        bills_share = {ts.tenant: ts.total_due_pln for ts in self.create_tenants_settlements(settlement)}
+
+        debtors = []
+        for tenant_key, tenant in self.tenants.items():
+            if tenant.apartment != apartment_key:
+                continue
+            total_due = tenant.rent_pln + bills_share.get(tenant.name, 0.0)
+            total_paid = sum(
+                transfer.amount_pln for transfer in self.transfers
+                if transfer.tenant == tenant_key
+                and transfer.settlement_year == year
+                and transfer.settlement_month == month
+            )
+            if round(total_paid, 2) < round(total_due, 2):
+                debtors.append(tenant.name)
+        return debtors
